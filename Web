@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Comparador Internet + Móvil — Prototipo</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#fff; --muted:#6b7280; --accent:#0b79d0;
+    --success:#10b981; --danger:#ef4444; --shadow: 0 6px 18px rgba(9,30,66,0.08);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  body{margin:0;background:var(--bg);color:#0f1724;line-height:1.4}
+  header{background:linear-gradient(90deg,#fff 0,#f0f6ff 100%);padding:18px 20px;border-bottom:1px solid #e6eefb}
+  .container{max-width:1100px;margin:18px auto;padding:0 16px}
+  h1{font-size:20px;margin:0 0 8px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+  .topbar{display:flex;gap:12px;align-items:center;margin:18px 0;flex-wrap:wrap}
+  .card{background:var(--card);border-radius:12px;padding:12px;box-shadow:var(--shadow)}
+  .controls{display:flex;gap:12px;flex-wrap:wrap}
+  select,input[type="search"]{padding:8px 10px;border-radius:8px;border:1px solid #e6eef6;background:white}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}
+  .plan{padding:14px;border-radius:10px;border:1px solid #eef4fb;display:flex;flex-direction:column;gap:8px}
+  .plan .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .brand{font-weight:700;color:var(--accent)}
+  .price{font-size:20px;font-weight:700}
+  .small{color:var(--muted);font-size:13px}
+  .features{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:6px 8px;border-radius:999px;background:#f2f9ff;border:1px solid #e6f0fb;font-size:12px}
+  .footer{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px}
+  button{cursor:pointer;border:0;background:var(--accent);color:white;padding:8px 12px;border-radius:8px}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid #d6e9fb}
+  .compare-bar{position:sticky;bottom:12px;left:0;right:0;margin:0 auto;max-width:1100px;padding:8px 16px;display:flex;gap:8px;align-items:center}
+  .compare-pill{background:white;padding:8px;border-radius:8px;display:flex;gap:8px;align-items:center;box-shadow:var(--shadow)}
+  .compare-pill img{width:28px;height:28px;object-fit:contain;border-radius:6px}
+  .compare-view{margin-top:18px}
+  table{width:100%;border-collapse:collapse;background:white;border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+  th,td{padding:10px;border-bottom:1px solid #f3f6fb;text-align:left;font-size:14px}
+  th{background:#fbfdff;font-weight:700}
+  @media(max-width:720px){
+    .controls{flex-direction:column}
+    .compare-bar{padding:8px}
+  }
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>Comparador de tarifas Internet + Móvil</h1>
+    <p class="lead">Busca, filtra y compara las mejores ofertas de fibra + línea móvil del mercado (prototipo).</p>
+  </div>
+</header>
+
+<main class="container" id="app">
+  <div class="topbar">
+    <div class="card controls">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="q" type="search" placeholder="Buscar operador o nombre de tarifa" />
+        <select id="operator">
+          <option value="">Operador (todos)</option>
+        </select>
+        <select id="sort">
+          <option value="recommended">Orden: Recomendado</option>
+          <option value="price_asc">Precio ↑</option>
+          <option value="price_desc">Precio ↓</option>
+          <option value="speed_desc">Velocidad ↓</option>
+        </select>
+        <select id="fiber">
+          <option value="">Fibra / tecnología</option>
+          <option value="any">Cualquiera</option>
+          <option value="fiber">Fibra</option>
+          <option value="dsl">ADSL</option>
+          <option value="4g">4G/5G only</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+        <label class="small">Máx. precio (€/mes)</label>
+        <input id="maxPrice" type="number" min="0" placeholder="p.ej. 50" style="width:110px;padding:8px;border-radius:8px;border:1px solid #e6eef6" />
+        <label class="small">Datos mínimos (GB)</label>
+        <select id="minData">
+          <option value="0">Cualquiera</option>
+          <option value="5">5 GB</option>
+          <option value="10">10 GB</option>
+          <option value="30">30 GB</option>
+          <option value="100">Ilimitado</option>
+        </select>
+        <button id="reset" class="ghost">Limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="results">
+    <div id="grid" class="grid"></div>
+
+    <div id="empty" class="empty" style="display:none">No hay tarifas que coincidan con tus filtros.</div>
+
+    <div id="compareArea" class="compare-view" style="display:none">
+      <h2 style="font-size:16px;margin:8px 0">Comparación</h2>
+      <div id="compareTableWrapper"></div>
+    </div>
+  </div>
+</main>
+
+<!-- barra compare sticky -->
+<div class="container">
+  <div id="compareBar" class="compare-bar" style="display:none;pointer-events:auto;">
+    <div style="flex:1" class="card">
+      <strong id="compareCount">0</strong> seleccionado(s). <span class="small">Marca hasta 4 planes para comparar.</span>
+    </div>
+    <div id="comparePills" style="display:flex;gap:8px;align-items:center"></div>
+    <div>
+      <button id="openCompare">Comparar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* -----------------------
+  Datos de ejemplo (mock)
+  Reemplaza esto cargando una API REST / CSV / DB en backend.
+------------------------ */
+const plans = [
+  {
+    id: "p1", operator:"FibroNet", name:"Fibra 300Mb + Móvil 30GB", price:29.99,
+    fiber:true, technology:"fiber", download:300, upload:30, mobileData:30, minutes:"Ilimitados",
+    contractMonths:12, promo:"-10€ 12 meses", url:"#"
+  },
+  {
+    id: "p2", operator:"MoviPlus", name:"Fibra 600Mb + Móvil 100GB", price:39.9,
+    fiber:true, technology:"fiber", download:600, upload:60, mobileData:100, minutes:"Ilimitados",
+    contractMonths:12, promo:"3 meses gratis", url:"#"
+  },
+  {
+    id: "p3", operator:"LowCostTel", name:"ADSL + Móvil 10GB", price:19.5,
+    fiber:false, technology:"dsl", download:10, upload:1, mobileData:10, minutes:200,
+    contractMonths:0, promo:"sin permanencia", url:"#"
+  },
+  {
+    id: "p4", operator:"5GHome", name:"No Fibra - 5G FWA + Móvil Ilimitado", price:34.9,
+    fiber:false, technology:"4g", download:150, upload:30, mobileData:999, minutes:"Ilimitados",
+    contractMonths:12, promo:"Pack hogar", url:"#"
+  },
+  {
+    id: "p5", operator:"FibroNet", name:"Fibra 1Gb + Móvil 30GB", price:49.99,
+    fiber:true, technology:"fiber", download:1000, upload:200, mobileData:30, minutes:"Ilimitados",
+    contractMonths:24, promo:"Descuento anual", url:"#"
+  },
+  {
+    id: "p6", operator:"MoviMini", name:"Fibra 100Mb + Móvil 5GB", price:24.5,
+    fiber:true, technology:"fiber", download:100, upload:10, mobileData:5, minutes:100,
+    contractMonths:12, promo:"-5€ 6 meses", url:"#"
+  }
+];
+
+/* ------------- App state ------------- */
+let state = {
+  q: "", operator: "", sort: "recommended", fiber: "", maxPrice: null, minData: 0,
+  compare: new Set(JSON.parse(localStorage.getItem('compareSet')||'[]'))
+};
+
+/* ---------- helpers & render ---------- */
+const $ = id => document.getElementById(id);
+
+function formatPrice(p){ return p==0 ? "Gratis" : p.toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:2}); }
+function maybeShowEmpty(show){
+  $('empty').style.display = show ? 'block' : 'none';
+}
+
+/* populate operator select */
+(function fillOperators(){
+  const ops = [...new Set(plans.map(p=>p.operator))].sort();
+  const sel = $('operator');
+  ops.forEach(o=>{
+    const opt = document.createElement('option'); opt.value=o; opt.textContent=o;
+    sel.appendChild(opt);
+  });
+})();
+
+function getFiltered(){
+  return plans.filter(p=>{
+    if(state.operator && p.operator!==state.operator) return false;
+    if(state.fiber && state.fiber!=="any"){
+      if(state.fiber==="fiber" && !p.fiber) return false;
+      if(state.fiber==="dsl" && p.technology!=="dsl") return false;
+      if(state.fiber==="4g" && p.technology!=="4g") return false;
+    }
+    if(state.maxPrice && p.price>state.maxPrice) return false;
+    if(state.minData && p.mobileData<Number(state.minData)) return false;
+    if(state.q){
+      const q = state.q.toLowerCase();
+      if(!(p.name.toLowerCase().includes(q) || p.operator.toLowerCase().includes(q))) return false;
+    }
+    return true;
+  }).sort((a,b)=>{
+    if(state.sort==='price_asc') return a.price-b.price;
+    if(state.sort==='price_desc') return b.price-a.price;
+    if(state.sort==='speed_desc') return b.download - a.download;
+    return 0;
+  });
+}
+
+function renderGrid(){
+  const container = $('grid');
+  container.innerHTML = '';
+  const list = getFiltered();
+  if(list.length===0){
+    maybeShowEmpty(true);
+    $('compareArea').style.display='none';
+    $('compareBar').style.display = state.compare.size>0 ? 'flex' : 'none';
+    return;
+  } else {
+    maybeShowEmpty(false);
+  }
+
+  list.forEach(plan=>{
+    const el = document.createElement('div'); el.className='card plan';
+    el.innerHTML = `
+      <div class="head">
+        <div>
+          <div class="brand">${plan.operator}</div>
+          <div style="font-weight:600">${plan.name}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="price">${formatPrice(plan.price)}/mes</div>
+          <div class="small">${plan.promo || ''}</div>
+        </div>
+      </div>
+      <div class="features">
+        <div class="chip">${plan.download} Mbps</div>
+        <div class="chip">Móvil: ${plan.mobileData>=100? (plan.mobileData===999?'Ilimitado':'100+ GB') : plan.mobileData+' GB'}</div>
+        <div class="chip">${plan.minutes} minutos</div>
+        <div class="chip">Permanencia: ${plan.contractMonths} meses</div>
+      </div>
+      <div class="footer">
+        <div>
+          <a href="${plan.url}" target="_blank" class="small">Ver oferta</a>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="ghost" onclick="viewDetails('${plan.id}')">Detalles</button>
+          <label style="display:flex;align-items:center;gap:6px;">
+            <input type="checkbox" data-id="${plan.id}" ${state.compare.has(plan.id)?'checked':''} onchange="toggleCompare(event)">
+            <span class="small">Comparar</span>
+          </label>
+        </div>
+      </div>
+    `;
+    container.appendChild(el);
+  });
+
+  updateCompareBar();
+}
+
+/* ------------------ compare ------------------ */
+function toggleCompare(e){
+  const id = e.target.dataset.id;
+  if(e.target.checked){
+    if(state.compare.size>=4){
+      alert("Máximo 4 planes para comparar.");
+      e.target.checked=false;
+      return;
+    }
+    state.compare.add(id);
+  } else {
+    state.compare.delete(id);
+  }
+  saveCompare();
+  updateCompareBar();
+}
+function saveCompare(){
+  localStorage.setItem('compareSet', JSON.stringify([...state.compare]));
+}
+function updateCompareBar(){
+  const bar = $('compareBar');
+  const pills = $('comparePills');
+  pills.innerHTML='';
+  const arr = [...state.compare];
+  arr.forEach(id=>{
+    const p = plans.find(x=>x.id===id);
+    if(!p) return;
+    const pill = document.createElement('div');
+    pill.className='compare-pill';
+    pill.innerHTML = `<div style="display:flex;gap:8px;align-items:center">
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><rect width='28' height='28' rx='6' fill='%230b79d0'/></svg>" alt="">
+      <div style="min-width:120px"><strong style="display:block">${p.operator}</strong><span class="small">${p.name}</span></div>
+      <button class="ghost" style="height:34px" onclick="removeFromCompare('${id}')">Quitar</button>
+    </div>`;
+    pills.appendChild(pill);
+  });
+  $('compareCount').textContent = arr.length;
+  bar.style.display = arr.length>0 ? 'flex' : 'none';
+}
+
+function removeFromCompare(id){
+  state.compare.delete(id);
+  saveCompare();
+  // uncheck checkboxes
+  document.querySelectorAll('input[type="checkbox"][data-id]').forEach(cb=>{
+    if(cb.dataset.id===id) cb.checked=false;
+  });
+  updateCompareBar();
+}
+
+/* open comparison table */
+function openCompare(){
+  if(state.compare.size<2){
+    alert("Selecciona al menos 2 planes para comparar.");
+    return;
+  }
+  const sel = [...state.compare].map(id=>plans.find(p=>p.id===id)).filter(Boolean);
+  renderCompareTable(sel);
+  $('compareArea').style.display='block';
+  // scroll to compare area (smooth)
+  setTimeout(()=>document.querySelector('#compareArea').scrollIntoView({behavior:'smooth'}),150);
+}
+
+function renderCompareTable(list){
+  const wrap = $('compareTableWrapper');
+  // generate columns dynamically
+  const cols = list;
+  let html = '<table><thead><tr><th>Atributo</th>';
+  cols.forEach(c => html += `<th>${c.operator}<div style="font-weight:600">${c.name}</div></th>`);
+  html += '</tr></thead><tbody>';
+  const rows = [
+    {k:'price', label:'Precio €/mes', get: p=>formatPrice(p.price)},
+    {k:'download', label:'Velocidad descarga (Mbps)', get:p=>p.download + ' Mbps'},
+    {k:'upload', label:'Velocidad subida (Mbps)', get:p=>p.upload + ' Mbps'},
+    {k:'mobileData', label:'Datos móviles', get:p=> p.mobileData>=100 ? (p.mobileData===999 ? 'Ilimitado':'100+ GB') : p.mobileData+' GB'},
+    {k:'minutes', label:'Minutos', get:p=>p.minutes},
+    {k:'promo', label:'Promoción', get:p=>p.promo || '-'},
+    {k:'contractMonths', label:'Permanencia (meses)', get:p=>p.contractMonths || 0},
+    {k:'technology', label:'Tecnología', get:p=>p.technology},
+    {k:'url', label:'Enlace', get:p=>`<a href="${p.url}" target="_blank">Ir a oferta</a>`}
+  ];
+  rows.forEach(r=>{
+    html += `<tr><td style="font-weight:700">${r.label}</td>`;
+    cols.forEach(c => html += `<td>${r.get(c)}</td>`);
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+/* details (puede abrir modal; aquí un alert simple) */
+function viewDetails(id){
+  const p = plans.find(x=>x.id===id);
+  if(!p) return alert("Plan no encontrado");
+  const txt = `${p.operator} — ${p.name}\nPrecio: ${formatPrice(p.price)}/mes\nVel. ${p.download} Mbps | Móvil: ${p.mobileData>=100? (p.mobileData===999?'Ilimitado':'100+ GB') : p.mobileData+' GB'}\nPromoción: ${p.promo}\nPermanencia: ${p.contractMonths} meses`;
+  alert(txt);
+}
+
+/* --------------- UI bindings --------------- */
+$('q').addEventListener('input', e=>{ state.q = e.target.value; renderGrid(); });
+$('operator').addEventListener('change', e=>{ state.operator = e.target.value; renderGrid(); });
+$('sort').addEventListener('change', e=>{ state.sort = e.target.value; renderGrid(); });
+$('fiber').addEventListener('change', e=>{ state.fiber = e.target.value; renderGrid(); });
+$('maxPrice').addEventListener('input', e=>{ state.maxPrice = e.target.value ? Number(e.target.value) : null; renderGrid(); });
+$('minData').addEventListener('change', e=>{ state.minData = Number(e.target.value); renderGrid(); });
+$('reset').addEventListener('click', ()=>{
+  state = {...state, q:'', operator:'', sort:'recommended', fiber:'', maxPrice:null, minData:0};
+  $('q').value=''; $('operator').value=''; $('sort').value='recommended'; $('fiber').value=''; $('maxPrice').value=''; $('minData').value='0';
+  renderGrid();
+});
+window.toggleCompare = toggleCompare;
+window.removeFromCompare = removeFromCompare;
+window.openCompare = openCompare;
+$('openCompare').addEventListener('click', openCompare);
+
+renderGrid();
+updateCompareBar();
+
+/* --------- Nota técnica para producción ----------
+  1) Reemplazar array "plans" por una llamada fetch('/api/plans') que devuelva JSON:
+     fetch('/api/plans').then(r=>r.json()).then(data=>{ plans.splice(0,plans.length,...data); renderGrid(); })
+
+  2) Para datos en tiempo real usa:
+     - APIs públicas de los operadores (si existen),
+     - o un backend que haga scraping regular (cumple con TOS y legalidad) y normalice los campos,
+     - o ingesta via CSV/Excel exportado por proveedores.
+
+  3) En backend conviene:
+     - normalizar campos (precio, impuestos, duración promoción),
+     - almacenar la fecha de vigencia de la tarifa y reglas de comparación,
+     - exponer filtros paginados para rendimiento.
+
+  4) Añadir autenticación + panel CMS para administradores si vas a permitir editar ofertas.
+
+  5) Para UI/UX profesional migrar a framework (React/Vue) y añadir tests.
+
+------------------------------------------------- */
+</script>
+</body>
+</html>
